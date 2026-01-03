@@ -1,0 +1,1727 @@
+<!doctype html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>節拍動畫可視化編輯器 power by 夢光創意工作室</title>
+    <style>
+        :root {
+            --bg: #14121b;
+            --panel: #1c1926;
+            --panel2: #171423;
+            --line: #2a2636;
+            --text: #efeaf7;
+            --muted: #b9b1c8;
+            --accent: #b07cff;
+            --danger: #ff5b7a;
+            --ok: #4ade80;
+            --cell: 22px;
+            /* grid cell size */
+            --gridH: 280px;
+            /* editor height */
+            --gridH: 140px;
+            /* editor height */
+            --gridBarH: 280px;
+            /* ✅ 底部欄位總高度（含 header/footer/padding） */
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        /* Top bar */
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--line);
+            background: rgba(20, 18, 27, .92);
+            backdrop-filter: blur(10px);
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .brand {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            min-width: 240px
+        }
+
+        .brand .title {
+            font-size: 14px;
+            margin: 0;
+            letter-spacing: .5px
+        }
+
+        .pill {
+            padding: 6px 10px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            font-size: 12px;
+            color: var(--muted)
+        }
+
+        .spacer {
+            flex: 1
+        }
+
+        button {
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--line);
+            background: #14121b;
+            color: var(--text);
+            cursor: pointer;
+        }
+
+        button.primary {
+            border-color: rgba(176, 124, 255, .5);
+            background: rgba(176, 124, 255, .12)
+        }
+
+        button.ok {
+            border-color: rgba(74, 222, 128, .5);
+            background: rgba(74, 222, 128, .12)
+        }
+
+        button.danger {
+            border-color: rgba(255, 91, 122, .5);
+            background: rgba(255, 91, 122, .12)
+        }
+
+        button:disabled {
+            opacity: .55;
+            cursor: not-allowed
+        }
+
+        .btnRow {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center
+        }
+
+        /* Main layout */
+        .wrap {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            min-height: calc(100vh - 58px - var(--gridBarH));
+            /* ✅ 扣掉底部固定欄位 */
+            padding-bottom: var(--gridBarH);
+            /* ✅ 預留捲動空間，不會被蓋住 */
+        }
+
+        /* Left: settings + grid */
+        aside {
+            border-right: 1px solid var(--line);
+            background: var(--panel);
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .leftScroll {
+            padding: 14px;
+            overflow: auto;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .sectionTitle {
+            font-size: 12px;
+            color: var(--muted);
+            letter-spacing: .5px;
+            margin: 0 0 10px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sectionTitle::before {
+            content: "";
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            background: rgba(176, 124, 255, .25);
+            border: 1px solid rgba(176, 124, 255, .45);
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 6px
+        }
+
+        input[type="number"],
+        input[type="text"],
+        select {
+            width: 100%;
+            padding: 10px 10px;
+            border-radius: 10px;
+            border: 1px solid var(--line);
+            background: #14121b;
+            color: var(--text);
+            outline: none;
+        }
+
+        input[type="range"] {
+            width: 100%
+        }
+
+        .hint {
+            font-size: 12px;
+            color: var(--muted);
+            line-height: 1.6;
+            margin: 8px 0
+        }
+
+        .sep {
+            height: 1px;
+            background: var(--line);
+            margin: 14px 0
+        }
+
+        .miniBtnRow {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 10px 0
+        }
+
+        /* Bottom grid (fixed in left) */
+        .gridDock {
+            border-top: 1px solid var(--line);
+            background: var(--panel2);
+            padding: 12px 12px 12px 12px;
+        }
+
+        .gridHeader {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+
+        .legend {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            font-size: 12px;
+            color: var(--muted);
+            flex-wrap: wrap
+        }
+
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px;
+            border: 1px solid var(--line);
+            border-radius: 999px
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%
+        }
+
+        .dot.red {
+            background: #ff4d6d
+        }
+
+        .dot.blue {
+            background: #4da3ff
+        }
+
+        .dot.long {
+            background: #ffd166
+        }
+
+        .small {
+            font-size: 12px;
+            color: var(--muted)
+        }
+
+        .mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace
+        }
+
+        .gridWrap {
+            position: relative;
+            height: var(--gridH);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            overflow: auto;
+            background: #14121b;
+        }
+
+        .gridInner {
+            position: relative;
+            height: 100%;
+            width: 100%;
+            min-width: 100%;
+        }
+
+        .playheadLine {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: rgba(176, 124, 255, .75);
+            pointer-events: none;
+            box-shadow: 0 0 0 1px rgba(0, 0, 0, .25);
+        }
+
+        .cell {
+            position: absolute;
+            top: 12px;
+            width: var(--cell);
+            height: calc(var(--cell));
+            border-radius: 7px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            background: #100e16;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            color: #6f6686;
+            user-select: none;
+        }
+
+        .cell.red {
+            background: rgba(255, 77, 109, .22);
+            color: #ffd0da
+        }
+
+        .cell.blue {
+            background: rgba(77, 163, 255, .22);
+            color: #d6ebff
+        }
+
+        .cell.long {
+            background: rgba(255, 209, 102, .18);
+            color: #fff1c7
+        }
+
+        .cell:hover {
+            filter: brightness(1.08)
+        }
+
+        .tick {
+            position: absolute;
+            top: 62px;
+            bottom: 16px;
+            width: 1px;
+            background: rgba(255, 255, 255, 0.06);
+            pointer-events: none;
+        }
+
+        .tick.beat {
+            background: rgba(255, 255, 255, 0.12)
+        }
+
+        .tick.bar {
+            background: rgba(176, 124, 255, 0.35);
+            width: 2px
+        }
+
+        .tickLabel {
+            position: absolute;
+            top: 72px;
+            font-size: 11px;
+            color: rgba(176, 124, 255, .85);
+            pointer-events: none;
+            transform: translateX(4px);
+            white-space: nowrap;
+        }
+
+        .gridFooter {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 10px;
+        }
+
+        .gridFooter .leftMeta {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center
+        }
+
+        /* Center: preview + time */
+        main {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            position: relative;
+            background: radial-gradient(900px 320px at 50% 0%, rgba(176, 124, 255, .12), transparent 70%);
+        }
+
+        .previewPad {
+            padding: 14px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .previewPad {
+            padding: 14px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex: 1;
+            min-height: 0;
+            max-height: calc(100vh - 58px - var(--gridH) - 120px);
+        }
+
+        canvas {
+            max-width: 100%;
+            max-height: 100%;
+            height: auto;
+        }
+
+        .centerControls {
+            border-top: 1px solid var(--line);
+            background: rgba(0, 0, 0, .12);
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .centerRow {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .right {
+            margin-left: auto;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap
+        }
+
+        .scrubWrap {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            width: 100%;
+        }
+
+        .scrubWrap input[type="range"] {
+            flex: 1
+        }
+
+        .kbd {
+            padding: 4px 8px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            color: var(--muted);
+            font-size: 12px;
+            font-family: ui-monospace, monospace;
+            background: rgba(0, 0, 0, .12);
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none
+        }
+
+        /* Grid 變成全畫面底部 */
+        .globalGrid {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 10;
+
+            background: var(--panel2);
+            border-top: 1px solid var(--line);
+            box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+        }
+
+        /* Grid 寬度撐滿 */
+        .globalGrid .gridWrap {
+            width: 100%;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="topbar">
+        <div class="brand">
+            <h1 class="title">節拍動畫可視化編輯器（太鼓風｜純影片）</h1>
+            <span class="pill">WebM VP9 + Alpha｜設定檔 JSON</span>
+        </div>
+
+        <div class="btnRow">
+            <button id="saveProject" class="primary">⬇ 匯出設定（JSON）</button>
+            <button id="loadProject">⬆ 匯入設定（JSON）</button>
+            <button id="exportWebm" class="ok">🎬 輸出 WebM（VP9+Alpha）</button>
+            <button id="exportChart">⬇ 匯出譜面 JSON</button>
+            <button id="importChart">⬆ 匯入譜面 JSON</button>
+            <input id="fileProject" type="file" accept="application/json" hidden>
+            <input id="fileChart" type="file" accept="application/json" hidden>
+        </div>
+
+        <div class="spacer"></div>
+        <span class="pill">快捷鍵：<span class="kbd">Space</span> 播放/暫停｜<span class="kbd">←/→</span> 微移</span>
+    </div>
+
+    <div class="wrap">
+        <!-- LEFT：設定區 -->
+        <aside>
+            <div class="leftScroll">
+                <!-- ===== 節拍設定 ===== -->
+                <div class="sectionTitle">節拍設定</div>
+                <div class="row">
+                    <div>
+                        <label>BPM</label>
+                        <input id="bpm" type="number" min="30" max="300" step="1" value="120">
+                    </div>
+                    <div>
+                        <label>Offset（ms，音樂延遲）</label>
+                        <input id="offset" type="number" step="1" value="0">
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div>
+                        <label>拍數（每小節）</label>
+                        <input id="beatsPerBar" type="number" min="1" max="32" value="4">
+                    </div>
+                    <div>
+                        <label>分割（每拍幾格）</label>
+                        <select id="subdiv">
+                            <option value="1">1（四分）</option>
+                            <option value="2">2（八分）</option>
+                            <option value="4" selected>4（十六分）</option>
+                            <option value="8">8（三十二分）</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div>
+                        <label>小節數</label>
+                        <input id="bars" type="number" min="1" step="1" value="8">
+                    </div>
+                    <div>
+                        <label>節拍聲</label>
+                        <button id="metronome" style="width:100%">🟣 節拍聲：關</button>
+                    </div>
+                </div>
+
+                <div class="sep"></div>
+
+                <!-- ===== 視覺設定 ===== -->
+                <div class="sectionTitle">視覺設定</div>
+                <div class="row">
+                    <div>
+                        <label>滾動速度（px/s）</label>
+                        <input id="speed" type="number" min="100" max="6000" step="10" value="1150">
+                    </div>
+                    <div>
+                        <label>判定線 X（%）</label>
+                        <input id="judgeX" type="number" min="5" max="95" step="1" value="22">
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div>
+                        <label>畫面寬×高</label>
+                        <select id="res">
+                            <option value="1280x720" selected>1280×720</option>
+                            <option value="1920x1080">1920×1080</option>
+                            <option value="1080x1080">1080×1080</option>
+                            <option value="1080x1920">1080×1920</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Canvas</label>
+                        <input type="text" value="透明（Alpha）" readonly>
+                    </div>
+                </div>
+
+                <div class="sep"></div>
+
+                <!-- ===== 素材設定 ===== -->
+                <div class="sectionTitle">素材設定</div>
+                <div class="row">
+                    <div>
+                        <label>音樂（mp3 / wav）</label>
+                        <input id="audioFile" type="file" accept="audio/*">
+                    </div>
+                    <div>
+                        <label>音量</label>
+                        <input id="volume" type="range" min="0" max="1" step="0.01" value="0.9">
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div>
+                        <label>背景圖</label>
+                        <input id="bgImg" type="file" accept="image/*">
+                    </div>
+                    <div>
+                        <label>鼓面</label>
+                        <input id="drumImg" type="file" accept="image/*">
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div>
+                        <label>紅音符</label>
+                        <input id="redImg" type="file" accept="image/*">
+                    </div>
+                    <div>
+                        <label>藍音符</label>
+                        <input id="blueImg" type="file" accept="image/*">
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ===== 全畫面底部 Grid（不在 wrap 裡） ===== -->
+        <div class="gridDock globalGrid">
+            <div class="gridHeader">
+                <div class="legend">
+                    <span class="tag"><span class="dot red"></span>紅</span>
+                    <span class="tag"><span class="dot blue"></span>藍</span>
+                    <span class="tag"><span class="dot long"></span>長</span>
+                </div>
+                <div class="small">節拍編輯（全畫面底部）</div>
+            </div>
+
+            <div id="gridWrap" class="gridWrap">
+                <div id="gridInner" class="gridInner">
+                    <div id="playheadLine" class="playheadLine"></div>
+                </div>
+            </div>
+
+            <div class="gridFooter">
+                <div class="leftMeta">
+                    <span class="pill">時間：<span id="time" class="mono">0.000</span>s</span>
+                    <span class="pill">總長：<span id="lenInfo" class="mono">0.000</span>s</span>
+                    <span class="pill">格數：<span id="colInfo" class="mono">0</span></span>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- CENTER -->
+        <main>
+            <div class="previewPad">
+                <canvas id="c" width="1280" height="720"></canvas>
+            </div>
+
+            <div class="centerControls">
+                <div class="centerRow">
+                    <button id="play" class="primary">▶ 播放</button>
+                    <button id="pause">⏸ 暫停</button>
+                    <button id="stop" class="danger">⏹ 停止</button>
+
+                    <span class="right">
+                        <span class="pill">預覽畫面：Canvas（透明）</span>
+                        <span class="pill">錄影：<span id="recState">未開始</span></span>
+                    </span>
+                </div>
+
+                <div class="scrubWrap">
+                    <span class="pill">【時間滾動條 Scrubber】</span>
+                    <input id="scrubber" type="range" min="0" max="1" step="0.001" value="0">
+                    <span class="pill">t=<span id="scrubTime" class="mono">0.000</span>s</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        (() => {
+            const AUTOSAVE_KEY = "taiko_editor_autosave_v1";
+            // ===== Constants =====
+            const NOTE_NONE = 0,
+                NOTE_RED = 1,
+                NOTE_BLUE = 2,
+                NOTE_LONG = 3;
+            const CELL_PX = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--cell'), 10) || 22;
+            const GRID_TOP = 12;
+            const GRID_LEFT_PAD = 10;
+
+            // ===== DOM =====
+            const el = (id) => document.getElementById(id);
+
+            const canvas = el('c');
+            const ctx = canvas.getContext('2d', {
+                alpha: true
+            });
+
+            const ui = {
+                // topbar
+                saveProject: el('saveProject'),
+                loadProject: el('loadProject'),
+                exportWebm: el('exportWebm'),
+                exportChart: el('exportChart'),
+                importChart: el('importChart'),
+                fileProject: el('fileProject'),
+                fileChart: el('fileChart'),
+
+                // left
+                bpm: el('bpm'),
+                offset: el('offset'),
+                beatsPerBar: el('beatsPerBar'),
+                subdiv: el('subdiv'),
+                bars: el('bars'),
+                speed: el('speed'),
+                res: el('res'),
+                judgeX: el('judgeX'),
+                audioFile: el('audioFile'),
+                volume: el('volume'),
+                bgImg: el('bgImg'),
+                drumImg: el('drumImg'),
+                redImg: el('redImg'),
+                blueImg: el('blueImg'),
+                metronome: el('metronome'),
+
+                // grid
+                gridWrap: el('gridWrap'),
+                gridInner: el('gridInner'),
+                playheadLine: el('playheadLine'),
+                time: el('time'),
+                lenInfo: el('lenInfo'),
+                colInfo: el('colInfo'),
+
+                // center
+                play: el('play'),
+                pause: el('pause'),
+                stop: el('stop'),
+                recState: el('recState'),
+                scrubber: el('scrubber'),
+                scrubTime: el('scrubTime'),
+            };
+
+            // ===== State =====
+            let project = {
+                version: 2,
+                bpm: 120,
+                offsetMs: 0,
+                beatsPerBar: 4,
+                subdiv: 4,
+                bars: 8,
+                speed: 1150,
+                judgeXPercent: 22,
+                resolution: "1280x720",
+                volume: 0.9,
+                metronomeOn: false,
+                notes: [] // length = totalCols
+            };
+
+            let images = {
+                bg: null,
+                drum: null,
+                red: null,
+                blue: null
+            };
+
+            // Audio element
+            let audio = new Audio();
+            audio.preload = "auto";
+            audio.crossOrigin = "anonymous";
+            audio.volume = project.volume;
+
+            // Playback timeline
+            let playing = false;
+            let playhead = 0; // seconds (video timeline)
+            let startPerf = 0;
+            let startPlayhead = 0;
+
+            // Metronome
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            const actx = new AudioCtx();
+            let metronomeOn = false;
+            let lastTickCol = -999999;
+
+            // Recording (WebM VP9 + Alpha)
+            let recorder = null;
+            let recordedChunks = [];
+            let recActive = false;
+
+            // Grid virtualization
+            let pool = []; // reusable cell divs
+            let tickPool = [];
+            let labelPool = [];
+            let rendered = {
+                start: 0,
+                count: 0,
+                total: 0
+            };
+            let needGridRerender = true;
+
+            // ===== Helpers =====
+            const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+            const fmt3 = (n) => (Math.round(n * 1000) / 1000).toFixed(3);
+
+            function secondsPerBeat() {
+                return 60 / project.bpm;
+            }
+
+            function secondsPerCol() {
+                return secondsPerBeat() / project.subdiv;
+            }
+
+            function colsPerBar() {
+                return project.beatsPerBar * project.subdiv;
+            }
+
+            function totalCols() {
+                return project.bars * colsPerBar();
+            }
+
+            function totalLengthSeconds() {
+                return totalCols() * secondsPerCol();
+            }
+
+            function ensureNotes() {
+                const n = totalCols();
+                if (!Array.isArray(project.notes)) project.notes = [];
+                if (project.notes.length !== n) {
+                    const old = project.notes.slice();
+                    project.notes = new Array(n).fill(NOTE_NONE);
+                    for (let i = 0; i < Math.min(old.length, n); i++) project.notes[i] = old[i] ?? NOTE_NONE;
+                }
+            }
+
+            function syncResolution() {
+                const [w, h] = String(ui.res.value).split('x').map(n => parseInt(n, 10));
+                canvas.width = w;
+                canvas.height = h;
+            }
+
+            function loadImageFromFile(file, key) {
+                if (!file) return;
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    images[key] = img;
+                    URL.revokeObjectURL(url);
+                };
+                img.src = url;
+            }
+
+            function getPlayheadSeconds() {
+                if (!playing) return clamp(playhead, 0, totalLengthSeconds());
+                const t = startPlayhead + (performance.now() - startPerf) / 1000;
+                return clamp(t, 0, totalLengthSeconds());
+            }
+
+            function autosaveProject() {
+                try {
+                    applyUIToProject({
+                        keepPlayhead: true
+                    });
+
+                    const payload = {
+                        version: 1,
+                        savedAt: Date.now(),
+                        project,
+                        playhead: getPlayheadSeconds()
+                    };
+
+                    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(payload));
+                    console.log("🟢 Autosaved");
+                } catch (e) {
+                    console.warn("❌ Autosave failed", e);
+                }
+            }
+
+            function restoreAutosave() {
+                const raw = localStorage.getItem(AUTOSAVE_KEY);
+                if (!raw) return false;
+
+                try {
+                    const data = JSON.parse(raw);
+                    if (!data.project) return false;
+
+                    project = data.project;
+
+                    // 推回 UI
+                    ui.bpm.value = project.bpm;
+                    ui.offset.value = project.offsetMs;
+                    ui.beatsPerBar.value = project.beatsPerBar;
+                    ui.subdiv.value = project.subdiv;
+                    ui.bars.value = project.bars;
+                    ui.speed.value = project.speed;
+                    ui.judgeX.value = project.judgeXPercent;
+                    ui.res.value = project.resolution;
+                    ui.volume.value = project.volume;
+
+                    metronomeOn = !!project.metronomeOn;
+                    ui.metronome.textContent = metronomeOn ? "🟢 節拍聲：開" : "🟣 節拍聲：關";
+
+                    applyUIToProject({
+                        keepPlayhead: false
+                    });
+
+                    setPlayheadSeconds(data.playhead || 0, {
+                        syncAudio: false,
+                        userScrub: true
+                    });
+
+                    console.log("🔵 Autosave restored");
+                    return true;
+                } catch (e) {
+                    console.warn("❌ Restore failed", e);
+                    return false;
+                }
+            }
+
+            function setPlayheadSeconds(t, {
+                syncAudio = true,
+                userScrub = false
+            } = {}) {
+                playhead = clamp(t, 0, totalLengthSeconds());
+                if (playing) {
+                    // keep continuous
+                    startPerf = performance.now();
+                    startPlayhead = playhead;
+                }
+                ui.scrubber.value = String(totalLengthSeconds() ? playhead / totalLengthSeconds() : 0);
+                ui.scrubTime.textContent = fmt3(playhead);
+                if (syncAudio) syncAudioToPlayhead();
+                if (userScrub) autoScrollGridToPlayhead({
+                    center: true,
+                    smooth: false
+                });
+                needGridRerender = true;
+            }
+
+            function syncAudioToPlayhead() {
+                if (!audio.src) return;
+                // audio time = playhead - offset
+                const desired = clamp(playhead - (project.offsetMs / 1000), 0, audio.duration || 1e9);
+                try {
+                    audio.currentTime = desired;
+                } catch {}
+            }
+
+            function applyUIToProject({
+                keepPlayhead = true
+            } = {}) {
+                const oldLen = totalLengthSeconds();
+                const oldPlay = getPlayheadSeconds();
+
+                project.bpm = clamp(parseFloat(ui.bpm.value) || 120, 30, 300);
+                project.offsetMs = parseInt(ui.offset.value || "0", 10) || 0;
+                project.beatsPerBar = clamp(parseInt(ui.beatsPerBar.value || "4", 10) || 4, 1, 32);
+                project.subdiv = clamp(parseInt(ui.subdiv.value || "4", 10) || 4, 1, 8);
+                project.bars = Math.max(1, parseInt(ui.bars.value || "8", 10) || 8);
+
+                project.speed = clamp(parseFloat(ui.speed.value) || 1150, 100, 6000);
+                project.judgeXPercent = clamp(parseFloat(ui.judgeX.value) || 22, 5, 95);
+                project.resolution = ui.res.value;
+
+                project.volume = clamp(parseFloat(ui.volume.value) || 0.9, 0, 1);
+                audio.volume = project.volume;
+
+                ensureNotes();
+                syncResolution();
+
+                // update labels
+                ui.colInfo.textContent = `${project.bars} bars × ${project.beatsPerBar} × ${project.subdiv} = ${totalCols()}`;
+                ui.lenInfo.textContent = fmt3(totalLengthSeconds());
+
+                // preserve playhead proportionally if length changed
+                if (keepPlayhead) {
+                    const newLen = totalLengthSeconds();
+                    const t = oldLen > 0 ? (oldPlay / oldLen) * newLen : oldPlay;
+                    setPlayheadSeconds(t, {
+                        syncAudio: !playing,
+                        userScrub: false
+                    });
+                } else {
+                    setPlayheadSeconds(0, {
+                        syncAudio: true
+                    });
+                }
+
+                // grid sizing
+                updateGridSize();
+                needGridRerender = true;
+            }
+
+            // ===== Playback controls =====
+            function play() {
+                if (audio.src && actx.state === "suspended") actx.resume();
+
+                // anchor timeline
+                startPerf = performance.now();
+                startPlayhead = playhead;
+
+                // sync audio & play
+                if (audio.src) {
+                    syncAudioToPlayhead();
+                    audio.play().catch(() => {});
+                }
+                playing = true;
+            }
+
+            function pause() {
+                // IMPORTANT: pause does not reset time
+                playing = false;
+                playhead = getPlayheadSeconds();
+                if (audio.src) audio.pause();
+                setPlayheadSeconds(playhead, {
+                    syncAudio: false
+                });
+            }
+
+            function stop() {
+                playing = false;
+                if (audio.src) {
+                    audio.pause();
+                    try {
+                        audio.currentTime = 0;
+                    } catch {}
+                }
+                setPlayheadSeconds(0, {
+                    syncAudio: true,
+                    userScrub: true
+                });
+            }
+
+            // ===== Metronome =====
+            function click(freq, dur) {
+                const o = actx.createOscillator();
+                const g = actx.createGain();
+                o.frequency.value = freq;
+                o.type = "sine";
+                g.gain.value = 0.0001;
+                o.connect(g);
+                g.connect(actx.destination);
+                const now = actx.currentTime;
+                g.gain.setValueAtTime(0.0001, now);
+                g.gain.exponentialRampToValueAtTime(0.12, now + 0.005);
+                g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+                o.start(now);
+                o.stop(now + dur + 0.01);
+            }
+
+            function metroUpdate() {
+                if (!metronomeOn || !playing) return;
+                const t = getPlayheadSeconds();
+                const col = Math.floor(t / secondsPerCol());
+                if (col !== lastTickCol) {
+                    lastTickCol = col;
+                    if (col % project.subdiv === 0) {
+                        const isBar = (col % (colsPerBar()) === 0);
+                        click(isBar ? 880 : 660, 0.03);
+                    }
+                }
+            }
+
+            // ===== Drawing (Canvas) =====
+            function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+                const rr = Math.min(r, w / 2, h / 2);
+                ctx.beginPath();
+                ctx.moveTo(x + rr, y);
+                ctx.arcTo(x + w, y, x + w, y + h, rr);
+                ctx.arcTo(x + w, y + h, x, y + h, rr);
+                ctx.arcTo(x, y + h, x, y, rr);
+                ctx.arcTo(x, y, x + w, y, rr);
+                ctx.closePath();
+                if (fill) ctx.fill();
+                if (stroke) ctx.stroke();
+            }
+
+            function drawNoteCircle(x, y, r, color, img) {
+                if (img) {
+                    const d = r * 2.2;
+                    ctx.drawImage(img, x - d / 2, y - d / 2, d, d);
+                    return;
+                }
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = "rgba(0,0,0,0.25)";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = "rgba(255,255,255,0.25)";
+                ctx.beginPath();
+                ctx.arc(x - r * 0.25, y - r * 0.25, r * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            function draw() {
+                const W = canvas.width,
+                    H = canvas.height;
+                const t = getPlayheadSeconds();
+                ui.time.textContent = fmt3(t);
+
+                // keep UI scrubber synced while playing (no jump)
+                if (playing) {
+                    ui.scrubber.value = String(totalLengthSeconds() ? t / totalLengthSeconds() : 0);
+                    ui.scrubTime.textContent = fmt3(t);
+                }
+
+                // Transparent base: clear only (keeps alpha)
+                ctx.clearRect(0, 0, W, H);
+
+                // optional background image (still opaque unless your PNG has alpha)
+                if (images.bg) {
+                    const iw = images.bg.width,
+                        ih = images.bg.height;
+                    const s = Math.max(W / iw, H / ih);
+                    const dw = iw * s,
+                        dh = ih * s;
+                    ctx.drawImage(images.bg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+                }
+
+                // lane
+                const laneY = H * 0.55;
+                const laneH = H * 0.18;
+                const laneX0 = W * 0.08,
+                    laneX1 = W * 0.96;
+
+                // semi-transparent lane (keeps alpha)
+                ctx.fillStyle = "rgba(20,18,27,0.55)";
+                roundRect(ctx, laneX0, laneY - laneH / 2, laneX1 - laneX0, laneH, 18, true, false);
+
+                // judge line
+                const judgeX = W * (project.judgeXPercent / 100);
+                ctx.fillStyle = "rgba(255,255,255,0.10)";
+                roundRect(ctx, judgeX - 4, laneY - laneH / 2 + 10, 8, laneH - 20, 6, true, false);
+
+                // beat grid lines (visible range)
+                const spc = secondsPerCol();
+                const pxPerSec = project.speed;
+                const startCol = Math.floor(t / spc) - 4;
+                const endCol = startCol + Math.ceil((laneX1 - laneX0) / pxPerSec / spc) + 14;
+
+                for (let c = startCol; c <= endCol; c++) {
+                    if (c < 0 || c >= totalCols()) continue;
+                    const ct = c * spc;
+                    const x = judgeX + (ct - t) * pxPerSec;
+
+                    if (x < laneX0 || x > laneX1) continue;
+
+                    const isBeat = (c % project.subdiv === 0);
+                    const isBar = (c % colsPerBar() === 0);
+
+                    ctx.strokeStyle = isBar ? "rgba(176,124,255,0.40)" : isBeat ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.06)";
+                    ctx.lineWidth = isBar ? 2 : 1;
+                    ctx.beginPath();
+                    ctx.moveTo(x, laneY - laneH / 2 + 8);
+                    ctx.lineTo(x, laneY + laneH / 2 - 8);
+                    ctx.stroke();
+
+                    if (isBar) {
+                        ctx.fillStyle = "rgba(176,124,255,0.75)";
+                        ctx.font = `${Math.max(12, Math.floor(H*0.018))}px ui-monospace,monospace`;
+                        ctx.fillText(`M${Math.floor(c/colsPerBar())+1}`, x + 6, laneY - laneH / 2 + 18);
+                    }
+                }
+
+                // drum/judge circle
+                const drumR = Math.min(laneH * 0.42, W * 0.06);
+                if (images.drum) {
+                    const d = drumR * 2.3;
+                    ctx.drawImage(images.drum, judgeX - d / 2, laneY - d / 2, d, d);
+                } else {
+                    ctx.fillStyle = "rgba(255,255,255,0.08)";
+                    ctx.beginPath();
+                    ctx.arc(judgeX, laneY, drumR * 1.05, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(judgeX, laneY, drumR * 1.05, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.fillStyle = "rgba(176,124,255,0.22)";
+                    ctx.beginPath();
+                    ctx.arc(judgeX, laneY, drumR * 0.70, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // notes
+                ensureNotes();
+                const noteR = drumR * 0.55;
+                for (let i = 0; i < project.notes.length; i++) {
+                    const v = project.notes[i];
+                    if (v === NOTE_NONE) continue;
+
+                    const nt = i * spc;
+                    const x = judgeX + (nt - t) * pxPerSec;
+                    if (x < laneX0 - 240 || x > laneX1 + 240) continue;
+
+                    if (v === NOTE_LONG) {
+                        const w = noteR * 2.6,
+                            h = noteR * 1.0;
+                        ctx.fillStyle = "rgba(255,209,102,0.82)";
+                        roundRect(ctx, x - w / 2, laneY - h / 2, w, h, h / 2, true, false);
+                        ctx.strokeStyle = "rgba(0,0,0,0.25)";
+                        ctx.lineWidth = 2;
+                        roundRect(ctx, x - w / 2, laneY - h / 2, w, h, h / 2, false, true);
+                    } else if (v === NOTE_RED) {
+                        drawNoteCircle(x, laneY, noteR, "#ff4d6d", images.red);
+                    } else if (v === NOTE_BLUE) {
+                        drawNoteCircle(x, laneY, noteR, "#4da3ff", images.blue);
+                    }
+                }
+
+                requestAnimationFrame(draw);
+            }
+
+            // ===== Grid (virtualized timeline) =====
+            function updateGridSize() {
+                // inner width = totalCols * CELL_PX + padding
+                const w = totalCols() * CELL_PX + GRID_LEFT_PAD * 2;
+                ui.gridInner.style.width = `${Math.max(w, ui.gridWrap.clientWidth)}px`;
+                // place playhead line initially
+                updateGridPlayheadLine(getPlayheadSeconds());
+                needGridRerender = true;
+            }
+
+            function ensurePoolSize(n) {
+                while (pool.length < n) {
+                    const d = document.createElement('div');
+                    d.className = 'cell';
+                    d.addEventListener('click', onCellClick);
+                    d.addEventListener('contextmenu', onCellRightClick);
+                    ui.gridInner.appendChild(d);
+                    pool.push(d);
+                }
+                // ticks
+                while (tickPool.length < n) {
+                    const t = document.createElement('div');
+                    t.className = 'tick';
+                    ui.gridInner.appendChild(t);
+                    tickPool.push(t);
+                }
+                while (labelPool.length < 64) {
+                    const l = document.createElement('div');
+                    l.className = 'tickLabel';
+                    ui.gridInner.appendChild(l);
+                    labelPool.push(l);
+                }
+            }
+
+            function paintCellDiv(div, v) {
+                div.classList.remove('red', 'blue', 'long');
+                if (v === NOTE_RED) div.classList.add('red');
+                if (v === NOTE_BLUE) div.classList.add('blue');
+                if (v === NOTE_LONG) div.classList.add('long');
+                div.textContent = (v === NOTE_NONE) ? "" : (v === NOTE_LONG ? "—" : "●");
+            }
+
+            function onCellClick(e) {
+                const idx = parseInt(e.currentTarget.dataset.idx, 10);
+                if (!Number.isFinite(idx)) return;
+                project.notes[idx] = (project.notes[idx] + 1) % 4;
+                paintCellDiv(e.currentTarget, project.notes[idx]);
+                needGridRerender = true;
+            }
+
+            function onCellRightClick(e) {
+                e.preventDefault();
+                const idx = parseInt(e.currentTarget.dataset.idx, 10);
+                if (!Number.isFinite(idx)) return;
+                project.notes[idx] = NOTE_NONE;
+                paintCellDiv(e.currentTarget, project.notes[idx]);
+                needGridRerender = true;
+            }
+
+            function renderGrid() {
+                ensureNotes();
+
+                const scrollLeft = ui.gridWrap.scrollLeft;
+                const viewW = ui.gridWrap.clientWidth;
+
+                // visible range with buffer
+                const buffer = 80;
+                const start = Math.max(0, Math.floor((scrollLeft - GRID_LEFT_PAD) / CELL_PX) - buffer);
+                const visibleCount = Math.ceil(viewW / CELL_PX) + buffer * 2;
+                const end = Math.min(totalCols(), start + visibleCount);
+
+                rendered.start = start;
+                rendered.count = end - start;
+                rendered.total = totalCols();
+
+                // ensure pools
+                ensurePoolSize(rendered.count);
+
+                // render cells
+                for (let i = 0; i < pool.length; i++) {
+                    const div = pool[i];
+                    if (i < rendered.count) {
+                        const idx = start + i;
+                        div.style.display = 'flex';
+                        div.style.left = `${GRID_LEFT_PAD + idx*CELL_PX}px`;
+                        div.style.top = `${GRID_TOP}px`;
+                        div.dataset.idx = String(idx);
+                        paintCellDiv(div, project.notes[idx] ?? NOTE_NONE);
+                    } else {
+                        div.style.display = 'none';
+                    }
+                }
+
+                // render ticks aligned with cols in same visible range
+                for (let i = 0; i < tickPool.length; i++) {
+                    const div = tickPool[i];
+                    if (i < rendered.count) {
+                        const idx = start + i;
+                        div.style.display = 'block';
+                        div.style.left = `${GRID_LEFT_PAD + idx*CELL_PX + Math.floor(CELL_PX/2)}px`;
+                        div.classList.remove('beat', 'bar');
+                        const isBeat = (idx % project.subdiv === 0);
+                        const isBar = (idx % colsPerBar() === 0);
+                        if (isBeat) div.classList.add('beat');
+                        if (isBar) div.classList.add('bar');
+                    } else {
+                        div.style.display = 'none';
+                    }
+                }
+
+                // bar labels (only a few)
+                for (let i = 0; i < labelPool.length; i++) labelPool[i].style.display = 'none';
+                const firstBar = Math.floor(start / colsPerBar());
+                const lastBar = Math.floor((end - 1) / colsPerBar());
+                let labelIdx = 0;
+                for (let bar = firstBar; bar <= lastBar && labelIdx < labelPool.length; bar++) {
+                    const col = bar * colsPerBar();
+                    const x = GRID_LEFT_PAD + col * CELL_PX + 6;
+                    if (x < scrollLeft - 40 || x > scrollLeft + viewW + 40) continue;
+                    const l = labelPool[labelIdx++];
+                    l.style.display = 'block';
+                    l.style.left = `${x}px`;
+                    l.textContent = `M${bar+1}`;
+                }
+
+                needGridRerender = false;
+            }
+
+            function updateGridPlayheadLine(t) {
+                const col = t / secondsPerCol();
+                const x = GRID_LEFT_PAD + col * CELL_PX;
+                ui.playheadLine.style.left = `${x}px`;
+            }
+
+            function autoScrollGridToPlayhead({
+                center = true,
+                smooth = false
+            } = {}) {
+                const t = getPlayheadSeconds();
+                const col = t / secondsPerCol();
+                const x = GRID_LEFT_PAD + col * CELL_PX;
+                const viewW = ui.gridWrap.clientWidth;
+                const target = center ? (x - viewW * 0.5) : (x - viewW * 0.2);
+                const maxScroll = ui.gridInner.scrollWidth - viewW;
+                const clamped = clamp(target, 0, Math.max(0, maxScroll));
+                if (smooth) {
+                    ui.gridWrap.scrollTo({
+                        left: clamped,
+                        behavior: 'smooth'
+                    });
+                } else {
+                    ui.gridWrap.scrollLeft = clamped;
+                }
+            }
+
+            // ===== Recording (WebM VP9+Alpha) =====
+            function startRecordingWebm() {
+                // We record canvas stream only, to preserve alpha reliably.
+                // If you need "video+audio" merged, tell me and I’ll add WebAudio mix track version.
+                const fps = 60;
+                const stream = canvas.captureStream(fps);
+
+                let mime = "";
+                const candidates = [
+                    "video/webm;codecs=vp9",
+                    "video/webm;codecs=vp9,opus",
+                    "video/webm;codecs=vp8",
+                    "video/webm"
+                ];
+                for (const c of candidates) {
+                    if (MediaRecorder.isTypeSupported(c)) {
+                        mime = c;
+                        break;
+                    }
+                }
+                recorder = new MediaRecorder(stream, mime ? {
+                    mimeType: mime
+                } : undefined);
+                recordedChunks = [];
+
+                recorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+                };
+                recorder.onstop = () => {
+                    const blob = new Blob(recordedChunks, {
+                        type: mime || "video/webm"
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `taiko_visual_alpha_${Date.now()}.webm`;
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 1500);
+                    ui.recState.textContent = "已輸出 WebM";
+                    recActive = false;
+                    ui.exportWebm.disabled = false;
+                    ui.exportWebm.textContent = "🎬 輸出 WebM（VP9+Alpha）";
+                };
+
+                recorder.start();
+                recActive = true;
+                ui.recState.textContent = "錄影中…";
+                ui.exportWebm.disabled = true;
+                ui.exportWebm.textContent = "● 錄影中（再按一次停止）";
+            }
+
+            function stopRecordingWebm() {
+                if (recorder && recActive) {
+                    ui.recState.textContent = "封裝中…";
+                    recorder.stop();
+                }
+            }
+
+            // ===== Import/Export JSON =====
+            function downloadJSON(obj, filename) {
+                const blob = new Blob([JSON.stringify(obj, null, 2)], {
+                    type: "application/json"
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1200);
+            }
+
+            function exportProject() {
+                applyUIToProject({
+                    keepPlayhead: true
+                });
+                const payload = {
+                    ...project,
+                    // note: images/audio are not embedded; you can reload them from local files after import
+                    exportedAt: new Date().toISOString()
+                };
+                downloadJSON(payload, `project_${Date.now()}.json`);
+            }
+
+            function importProjectFile(file) {
+                const r = new FileReader();
+                r.onload = () => {
+                    try {
+                        const data = JSON.parse(r.result);
+
+                        project.version = data.version ?? project.version;
+                        project.bpm = data.bpm ?? project.bpm;
+                        project.offsetMs = data.offsetMs ?? project.offsetMs;
+                        project.beatsPerBar = data.beatsPerBar ?? project.beatsPerBar;
+                        project.subdiv = data.subdiv ?? project.subdiv;
+                        project.bars = data.bars ?? project.bars;
+                        project.speed = data.speed ?? project.speed;
+                        project.judgeXPercent = data.judgeXPercent ?? project.judgeXPercent;
+                        project.resolution = data.resolution ?? project.resolution;
+                        project.volume = data.volume ?? project.volume;
+                        project.metronomeOn = data.metronomeOn ?? project.metronomeOn;
+                        project.notes = Array.isArray(data.notes) ? data.notes : project.notes;
+
+                        // push to UI
+                        ui.bpm.value = project.bpm;
+                        ui.offset.value = project.offsetMs;
+                        ui.beatsPerBar.value = project.beatsPerBar;
+                        ui.subdiv.value = project.subdiv;
+                        ui.bars.value = project.bars;
+                        ui.speed.value = project.speed;
+                        ui.judgeX.value = project.judgeXPercent;
+                        ui.res.value = project.resolution;
+                        ui.volume.value = project.volume;
+
+                        metronomeOn = !!project.metronomeOn;
+                        ui.metronome.textContent = metronomeOn ? "🟢 節拍聲：開" : "🟣 節拍聲：關";
+
+                        applyUIToProject({
+                            keepPlayhead: false
+                        });
+                        setPlayheadSeconds(0, {
+                            syncAudio: true,
+                            userScrub: true
+                        });
+                    } catch (err) {
+                        alert("匯入失敗：JSON 格式不正確");
+                    }
+                };
+                r.readAsText(file);
+            }
+
+            function exportChart() {
+                applyUIToProject({
+                    keepPlayhead: true
+                });
+                const payload = {
+                    version: 1,
+                    bpm: project.bpm,
+                    offsetMs: project.offsetMs,
+                    beatsPerBar: project.beatsPerBar,
+                    subdiv: project.subdiv,
+                    bars: project.bars,
+                    notes: project.notes
+                };
+                downloadJSON(payload, `chart_${Date.now()}.json`);
+            }
+
+            function importChartFile(file) {
+                const r = new FileReader();
+                r.onload = () => {
+                    try {
+                        const data = JSON.parse(r.result);
+                        project.bpm = data.bpm ?? project.bpm;
+                        project.offsetMs = data.offsetMs ?? project.offsetMs;
+                        project.beatsPerBar = data.beatsPerBar ?? project.beatsPerBar;
+                        project.subdiv = data.subdiv ?? project.subdiv;
+                        project.bars = data.bars ?? project.bars;
+                        project.notes = Array.isArray(data.notes) ? data.notes : project.notes;
+
+                        ui.bpm.value = project.bpm;
+                        ui.offset.value = project.offsetMs;
+                        ui.beatsPerBar.value = project.beatsPerBar;
+                        ui.subdiv.value = project.subdiv;
+                        ui.bars.value = project.bars;
+
+                        applyUIToProject({
+                            keepPlayhead: true
+                        });
+                        needGridRerender = true;
+                    } catch (err) {
+                        alert("匯入失敗：JSON 格式不正確");
+                    }
+                };
+                r.readAsText(file);
+            }
+
+            // ===== Wire UI =====
+            // Basic setting changes
+            const reflow = () => applyUIToProject({
+                keepPlayhead: true
+            });
+            ui.bpm.addEventListener('change', reflow);
+            ui.offset.addEventListener('change', reflow);
+            ui.beatsPerBar.addEventListener('change', reflow);
+            ui.subdiv.addEventListener('change', reflow);
+            ui.bars.addEventListener('change', reflow);
+            ui.speed.addEventListener('change', reflow);
+            ui.judgeX.addEventListener('change', reflow);
+            ui.res.addEventListener('change', reflow);
+            ui.volume.addEventListener('input', () => {
+                project.volume = parseFloat(ui.volume.value);
+                audio.volume = project.volume;
+            });
+
+            // Assets
+            ui.audioFile.addEventListener('change', () => {
+                const f = ui.audioFile.files?.[0];
+                if (!f) return;
+                const url = URL.createObjectURL(f);
+                audio.src = url;
+                audio.load();
+                // keep playhead, sync audio position
+                audio.onloadedmetadata = () => syncAudioToPlayhead();
+            });
+            ui.bgImg.addEventListener('change', () => loadImageFromFile(ui.bgImg.files?.[0], 'bg'));
+            ui.drumImg.addEventListener('change', () => loadImageFromFile(ui.drumImg.files?.[0], 'drum'));
+            ui.redImg.addEventListener('change', () => loadImageFromFile(ui.redImg.files?.[0], 'red'));
+            ui.blueImg.addEventListener('change', () => loadImageFromFile(ui.blueImg.files?.[0], 'blue'));
+
+            // Playback
+            ui.play.addEventListener('click', () => {
+                applyUIToProject({
+                    keepPlayhead: true
+                });
+                play();
+            });
+            ui.pause.addEventListener('click', pause);
+            ui.stop.addEventListener('click', stop);
+
+            // Scrubber
+            ui.scrubber.addEventListener('input', () => {
+                const len = totalLengthSeconds();
+                const t = len * parseFloat(ui.scrubber.value || "0");
+                setPlayheadSeconds(t, {
+                    syncAudio: !playing,
+                    userScrub: true
+                });
+            });
+
+            // Metronome toggle
+            ui.metronome.addEventListener('click', async () => {
+                if (actx.state === "suspended") await actx.resume();
+                metronomeOn = !metronomeOn;
+                project.metronomeOn = metronomeOn;
+                ui.metronome.textContent = metronomeOn ? "🟢 節拍聲：開" : "🟣 節拍聲：關";
+            });
+
+            // Grid scrolling
+            ui.gridWrap.addEventListener('scroll', () => {
+                needGridRerender = true;
+            });
+
+            // Topbar actions
+            ui.saveProject.addEventListener('click', exportProject);
+            ui.loadProject.addEventListener('click', () => ui.fileProject.click());
+            ui.fileProject.addEventListener('change', () => {
+                const f = ui.fileProject.files?.[0];
+                if (f) importProjectFile(f);
+                ui.fileProject.value = "";
+            });
+
+            ui.exportChart.addEventListener('click', exportChart);
+            ui.importChart.addEventListener('click', () => ui.fileChart.click());
+            ui.fileChart.addEventListener('change', () => {
+                const f = ui.fileChart.files?.[0];
+                if (f) importChartFile(f);
+                ui.fileChart.value = "";
+            });
+
+            ui.exportWebm.addEventListener('click', () => {
+                if (recActive) stopRecordingWebm();
+                else startRecordingWebm();
+            });
+
+            // Keyboard shortcuts
+            window.addEventListener('keydown', (e) => {
+                if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
+                if (e.code === "Space") {
+                    e.preventDefault();
+                    if (playing) pause();
+                    else play();
+                }
+                if (e.code === "ArrowLeft") {
+                    e.preventDefault();
+                    setPlayheadSeconds(getPlayheadSeconds() - secondsPerCol(), {
+                        syncAudio: !playing,
+                        userScrub: true
+                    });
+                }
+                if (e.code === "ArrowRight") {
+                    e.preventDefault();
+                    setPlayheadSeconds(getPlayheadSeconds() + secondsPerCol(), {
+                        syncAudio: !playing,
+                        userScrub: true
+                    });
+                }
+            });
+
+            // 每 5 秒自動存
+            setInterval(() => {
+                autosaveProject();
+            }, 5000);
+
+            // 頁面關閉 / 重整前
+            window.addEventListener("beforeunload", () => {
+                autosaveProject();
+            });
+
+            // ===== Main loops =====
+            function tick() {
+                // keep playheadLine in grid synced
+                const t = getPlayheadSeconds();
+                updateGridPlayheadLine(t);
+
+                // auto-follow grid while playing (keeps it usable for later notes)
+                if (playing) {
+                    autoScrollGridToPlayhead({
+                        center: true,
+                        smooth: false
+                    });
+                    playhead = t; // keep cached
+                }
+
+                // metronome
+                metroUpdate();
+
+                // stop at end
+                if (playing && t >= totalLengthSeconds() - 1e-6) {
+                    pause();
+                }
+
+                // render grid if needed
+                if (needGridRerender) renderGrid();
+
+                requestAnimationFrame(tick);
+            }
+
+            // ===== Init =====
+            function init() {
+                const restored = restoreAutosave();
+                if (restored) {
+                    console.log("♻️ 已從暫存還原");
+                }
+
+                // 只有「沒有還原成功」時，才做初始設定
+                if (!restored) {
+                    ui.speed.value = project.speed;
+                    ui.judgeX.value = project.judgeXPercent;
+                    ui.res.value = project.resolution;
+
+                    applyUIToProject({
+                        keepPlayhead: false
+                    });
+
+                    setPlayheadSeconds(0, {
+                        syncAudio: true,
+                        userScrub: true
+                    });
+                }
+
+                updateGridSize();
+                renderGrid();
+                requestAnimationFrame(draw);
+                requestAnimationFrame(tick);
+            }
+
+            init();
+
+        })();
+    </script>
+</body>
+
+</html>
